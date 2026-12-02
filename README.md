@@ -44,28 +44,38 @@ Puedes definir estas variables de entorno para usar otra instancia o modelo:
 - `OLLAMA_URL`: URL base de Ollama. Por defecto, `http://localhost:11434`.
 - `OLLAMA_MODEL`: nombre del modelo instalado en Ollama. Por defecto,
   `qwen2.5:3b`.
-- `PIPER_EXECUTABLE`: ruta al ejecutable local de Piper. Por defecto,
-  `piper` (debe estar disponible en `PATH`).
-- `PIPER_MODEL`: ruta al modelo de voz Piper en español (`.onnx`). Es necesaria
-  para generar audio en Unity.
+- `PIPER_PYTHON`: intérprete Python que tiene instalado Piper. Se detecta desde
+  el entorno virtual activo, `venv`/`.venv` del proyecto o `PATH`; configúralo
+  manualmente si Piper está instalado en otra ubicación.
+- `PIPER_MODEL`: ruta al modelo Piper (`.onnx`). Si no se configura, se detecta
+  cuando hay exactamente un modelo en `models/piper/`.
+- `PIPER_MODEL_DIR`: carpeta alternativa para buscar un único modelo `.onnx`.
+- `PIPER_HTTP_PORT`: puerto local de Piper. Por defecto, `5000`.
+- `PIPER_URL`: URL de síntesis de Piper. Por defecto,
+  `http://127.0.0.1:5000/synthesize`.
 - `PIPER_TIMEOUT_MS`: tiempo máximo de síntesis en milisegundos. Por defecto,
   `30000`.
+- `PIPER_STARTUP_TIMEOUT_MS`: tiempo máximo para esperar a que Piper esté listo.
+  Por defecto, `60000`.
 - `HOST`: interfaz de red en la que escucha el backend. Por defecto,
   `0.0.0.0` para permitir conexiones desde Unity en otro dispositivo.
 - `PORT`: puerto HTTP del backend. Por defecto, `3000`.
 
-Por ejemplo, en PowerShell:
+Por defecto, coloca el modelo `.onnx` y su archivo `.onnx.json` en
+`models/piper/`. Esa carpeta está excluida de Git para no subir modelos de voz.
+Si Piper está instalado en un entorno virtual, actívalo en la misma terminal
+antes de iniciar Bun. Para instalaciones en otras ubicaciones, puedes indicar
+las rutas manualmente en PowerShell:
 
 ```powershell
-$env:OLLAMA_MODEL = "llama3.2"
-$env:PIPER_MODEL = "C:\ruta\a\tu\voz-espanol.onnx"
+$env:PIPER_PYTHON = "C:\ruta\a\venv\Scripts\python.exe"
+$env:PIPER_MODEL = "C:\ruta\a\voz.onnx"
 bun run dev
 ```
 
-Instala Piper y descarga una voz en español compatible desde el catálogo oficial
-de voces de Piper. Configura `PIPER_EXECUTABLE` si el ejecutable no está en
-`PATH`; conserva el archivo `.json` de configuración de la voz junto al modelo
-`.onnx`. Tanto la síntesis como el modelo se ejecutan localmente.
+Conserva el archivo `.onnx.json` junto al modelo `.onnx`. Bun inicia el servidor
+HTTP de Piper una vez al arrancar y lo reutiliza si ya está escuchando en el
+puerto configurado.
 
 ## Integración con Unity
 
@@ -104,10 +114,19 @@ psicólogo.
 
 Unity también solicita que la respuesta del paciente se convierta a WAV. El
 backend necesita Piper y un modelo de voz local en español configurados mediante
-`PIPER_EXECUTABLE` y `PIPER_MODEL`; la respuesta JSON contiene `audio.mimeType`
+`PIPER_PYTHON` y `PIPER_MODEL`; la respuesta JSON contiene `audio.mimeType`
 y `audio.data` (base64). Si Piper no está instalado o falla, Unity recibe y
 muestra el texto igualmente, y notifica el error de audio en `On Error`. La
 interfaz web solo solicita texto.
+
+También puedes pedir el audio como un WAV binario independiente: envía el campo
+`reply` de `/chat` a `POST /tts` como JSON (`{"text":"..."}`). El endpoint
+responde con `Content-Type: audio/wav`, que Unity puede cargar como
+`AudioType.WAV`. Usa la URL del backend (por ejemplo,
+`http://<IP-LAN-del-equipo-backend>:3000/tts`), no una URL localhost del
+dispositivo Unity. Este endpoint usa el servidor HTTP de Piper y está disponible
+mientras Bun está ejecutándose; Bun inicia Piper una vez al arrancar y mantiene
+el modelo cargado para las síntesis.
 
 El cliente `Conexión_Bun` de `Assets/Code` ya consulta `GET /patients` al
 iniciarse y envía los mensajes a `POST /chat`. Añade ese componente a un objeto

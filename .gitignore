@@ -1,6 +1,7 @@
 # dependencies (bun install)
 node_modules
 .data/
+models/piper/
 
 # output
 out
