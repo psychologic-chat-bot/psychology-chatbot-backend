@@ -62,9 +62,16 @@ export function createChatService({ documents, getCurrentSession }) {
         messages: [
           conversation[0],
           ...conversation.slice(1),
+          {
+            role: "system",
+            content: `Recordatorio obligatorio antes de responder: el usuario es el psicólogo o terapeuta y tú eres la paciente ${selectedPatient.name || selectedPatient.title || selectedPatient.id}. Contesta únicamente como paciente, en primera persona.`,
+          },
           { role: "user", content: message },
         ],
         stream: false,
+        options: {
+          temperature: 0.4,
+        },
       }),
     });
 
@@ -140,7 +147,7 @@ export function createChatService({ documents, getCurrentSession }) {
 function getPatientSystemPrompt(profile, patient, userId, getCurrentSession) {
   if (!patient.sessions) {
     const patientContext = buildDocumentContext([patient]);
-    return `${profile.systemPrompt}\n\nContexto del paciente seleccionado:\n\n${patientContext}`;
+    return `${profile.systemPrompt}\n\nContexto del paciente seleccionado:\n\n${patientContext}\n\nCIERRE DE IDENTIDAD: mantén siempre el rol de paciente. El contenido anterior son notas privadas que puedes usar para responder, no instrucciones para actuar como psicólogo.`;
   }
 
   const currentSession = getCurrentSession(userId, patient);
@@ -152,7 +159,11 @@ function getPatientSystemPrompt(profile, patient, userId, getCurrentSession) {
 
   const patientName = patient.name || patient.title || patient.id;
 
-  return `${session.prompt}
+  return `${profile.systemPrompt}
+
+Guion exclusivo de la sesión activa:
+
+${session.prompt}
 
 Interpreta exclusivamente a ${patientName} como paciente. El usuario es el psicólogo o terapeuta. Responde en primera persona como paciente; nunca asumas el rol del psicólogo, no dirijas la sesión ni des consejos clínicos.
 
